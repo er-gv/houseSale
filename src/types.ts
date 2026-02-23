@@ -3,6 +3,11 @@ export interface Tag {
   name: string;
 }
 
+export interface Category {
+  id: string;
+  name: string;
+}
+
 export interface ItemForSale {
   id: string;
   name: string;

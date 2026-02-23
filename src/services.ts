@@ -1,6 +1,6 @@
 import { collection, getDocs, addDoc, updateDoc, deleteDoc, doc, query, where } from 'firebase/firestore';
 import { db } from './firebase';
-import type { ItemForSale, Tag } from './types';
+import type { ItemForSale, Tag, Category } from './types';
 
 export const getItems = async (): Promise<ItemForSale[]> => {
   const querySnapshot = await getDocs(collection(db, 'items_for_sale'));
@@ -41,4 +41,9 @@ export const getTags = async (): Promise<Tag[]> => {
 export const addTag = async (tag: Omit<Tag, 'id'>): Promise<string> => {
   const docRef = await addDoc(collection(db, 'tags'), tag);
   return docRef.id;
+};
+
+export const getCategories = async (): Promise<Category[]> => {
+  const querySnapshot = await getDocs(collection(db, 'categories'));
+  return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Category));
 };

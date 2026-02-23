@@ -19,9 +19,7 @@ export default function AdminPage() {
     description: ''
   });
 
-  useEffect(() => {
-    loadData();
-  }, []);
+
 
   const loadData = async () => {
     try {
@@ -100,6 +98,13 @@ export default function AdminPage() {
       : [...currentTags, tagId];
     setFormData({ ...formData, tags_list: newTags });
   };
+
+  useEffect(() => {
+    const fetchData = async () => {
+      await loadData();
+    };
+    fetchData();
+  }, []);
 
   return (
     <div className="admin-page">
