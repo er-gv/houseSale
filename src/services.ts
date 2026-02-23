@@ -1,0 +1,44 @@
+import { collection, getDocs, addDoc, updateDoc, deleteDoc, doc, query, where } from 'firebase/firestore';
+import { db } from './firebase';
+import type { ItemForSale, Tag } from './types';
+
+export const getItems = async (): Promise<ItemForSale[]> => {
+  const querySnapshot = await getDocs(collection(db, 'items_for_sale'));
+  return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ItemForSale));
+};
+
+export const getItemsByCategory = async (category: string): Promise<ItemForSale[]> => {
+  const q = query(collection(db, 'items_for_sale'), where('category', '==', category));
+  const querySnapshot = await getDocs(q);
+  return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ItemForSale));
+};
+
+export const getItemsByTag = async (tagId: string): Promise<ItemForSale[]> => {
+  const q = query(collection(db, 'items_for_sale'), where('tags_list', 'array-contains', tagId));
+  const querySnapshot = await getDocs(q);
+  return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ItemForSale));
+};
+
+export const addItem = async (item: Omit<ItemForSale, 'id'>): Promise<string> => {
+  const docRef = await addDoc(collection(db, 'items_for_sale'), item);
+  return docRef.id;
+};
+
+export const updateItem = async (id: string, item: Partial<ItemForSale>): Promise<void> => {
+  const docRef = doc(db, 'items_for_sale', id);
+  await updateDoc(docRef, item);
+};
+
+export const deleteItem = async (id: string): Promise<void> => {
+  await deleteDoc(doc(db, 'items_for_sale', id));
+};
+
+export const getTags = async (): Promise<Tag[]> => {
+  const querySnapshot = await getDocs(collection(db, 'tags'));
+  return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Tag));
+};
+
+export const addTag = async (tag: Omit<Tag, 'id'>): Promise<string> => {
+  const docRef = await addDoc(collection(db, 'tags'), tag);
+  return docRef.id;
+};
