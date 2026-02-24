@@ -8,6 +8,12 @@ export interface Category {
   name: string;
 }
 
+export interface User {
+  id: string;
+  name: string;
+  email: string;
+}
+
 export interface ItemForSale {
   id: string;
   name: string;
