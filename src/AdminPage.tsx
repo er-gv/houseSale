@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { signInWithPopup, signOut, onAuthStateChanged } from 'firebase/auth';
+import { auth, googleProvider } from './firebase';
 import { getItems, addItem, updateItem, deleteItem, getTags, addTag } from './services';
 import type { ItemForSale, Tag } from './types';
 import './AdminPage.css';
@@ -10,6 +12,9 @@ export default function AdminPage() {
   const [editingItem, setEditingItem] = useState<ItemForSale | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [newTag, setNewTag] = useState('');
+  const [user, setUser] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const navigate = useNavigate();
   const [formData, setFormData] = useState<Partial<ItemForSale>>({
     name: '',
     price: 0,
@@ -19,9 +24,46 @@ export default function AdminPage() {
     description: ''
   });
 
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      setUser(currentUser);
+      setLoading(false);
+      if (currentUser) {
+        const allowedEmails = import.meta.env.VITE_ADMIN_EMAILS?.split(',') || [];
+        if (allowedEmails.includes(currentUser.email || '')) {
+          loadData();
+        } else {
+          signOut(auth);
+          alert('You are not authorized to access the admin panel.');
+          navigate('/');
+        }
+      }
+    });
 
+    return () => {
+      unsubscribe();
+      if (auth.currentUser) {
+        signOut(auth);
+      }
+    };
+  }, []);
 
-  const loadData = async () => {
+  const handleSignIn = async () => {
+    try {
+      await signInWithPopup(auth, googleProvider);
+    } catch (error) {
+      console.error('Error signing in:', error);
+    }
+  };
+
+  const handleSignOut = async () => {
+    try {
+      await signOut(auth);
+      navigate('/');
+    } catch (error) {
+      console.error('Error signing out:', error);
+    }
+  };
     try {
       const [fetchedItems, fetchedTags] = await Promise.all([
         getItems(),
@@ -99,18 +141,42 @@ export default function AdminPage() {
     setFormData({ ...formData, tags_list: newTags });
   };
 
-  useEffect(() => {
-    const fetchData = async () => {
-      await loadData();
-    };
-    fetchData();
-  }, []);
+  if (loading) {
+    return (
+      <div className="admin-page">
+        <div className="auth-container">
+          <div className="loading">Loading...</div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="admin-page">
+        <div className="auth-container">
+          <div className="auth-box">
+            <h1>Admin Panel</h1>
+            <p>Please sign in to access the admin panel</p>
+            <button onClick={handleSignIn} className="btn-google">
+              Sign in with Google
+            </button>
+            <Link to="/" className="back-link">Back to Store</Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="admin-page">
       <header className="header">
         <h1>Admin Panel</h1>
-        <Link to="/" className="back-link">Back to Store</Link>
+        <div className="header-actions">
+          <span className="user-email">{user.email}</span>
+          <button onClick={handleSignOut} className="btn-signout">Sign Out</button>
+          <Link to="/" className="back-link">Back to Store</Link>
+        </div>
       </header>
 
       <div className="admin-content">
