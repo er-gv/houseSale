@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { signInWithPopup, signOut, onAuthStateChanged } from 'firebase/auth';
 import { auth, googleProvider } from './firebase';
 import { getItems, addItem, updateItem, deleteItem, getTags, addTag } from './services';
-import type { ItemForSale, Tag } from './types';
+import type { ItemForSale, Tag, User } from './types';
 import './AdminPage.css';
 
 export default function AdminPage() {
@@ -12,7 +12,7 @@ export default function AdminPage() {
   const [editingItem, setEditingItem] = useState<ItemForSale | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [newTag, setNewTag] = useState('');
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
   const [formData, setFormData] = useState<Partial<ItemForSale>>({
@@ -23,21 +23,42 @@ export default function AdminPage() {
     imageUrl: '',
     description: ''
   });
+   
+
+  const loadData = async () => {
+    try {
+      const [fetchedItems, fetchedTags] = await Promise.all([
+        getItems(),
+        getTags()
+      ]);
+      setItems(fetchedItems);
+      setTags(fetchedTags);
+    } catch (error) {
+      console.error('Error loading data:', error);
+    }
+  };
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      setUser(currentUser);
-      setLoading(false);
-      if (currentUser) {
+    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+      if (firebaseUser) {
+        const mappedUser: User = {
+          id: firebaseUser.uid,
+          name: firebaseUser.displayName || 'Unknown',
+          email: firebaseUser.email || '',
+        };
+        setUser(mappedUser);
         const allowedEmails = import.meta.env.VITE_ADMIN_EMAILS?.split(',') || [];
-        if (allowedEmails.includes(currentUser.email || '')) {
+        if (allowedEmails.includes(mappedUser.email)) {
           loadData();
         } else {
           signOut(auth);
           alert('You are not authorized to access the admin panel.');
           navigate('/');
         }
+      } else {
+        setUser(null);
       }
+      setLoading(false);
     });
 
     return () => {
@@ -64,17 +85,8 @@ export default function AdminPage() {
       console.error('Error signing out:', error);
     }
   };
-    try {
-      const [fetchedItems, fetchedTags] = await Promise.all([
-        getItems(),
-        getTags()
-      ]);
-      setItems(fetchedItems);
-      setTags(fetchedTags);
-    } catch (error) {
-      console.error('Error loading data:', error);
-    }
-  };
+   
+  
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
