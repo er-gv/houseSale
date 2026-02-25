@@ -1,10 +1,24 @@
 import { collection, getDocs, addDoc, updateDoc, deleteDoc, doc, query, where } from 'firebase/firestore';
 import { db } from './firebase';
+import { getStorage, getDownloadURL, ref, uploadBytes } from 'firebase/storage';
+
 import type { ItemForSale, Tag, Category } from './types';
+
+
 
 export const getItems = async (): Promise<ItemForSale[]> => {
   const querySnapshot = await getDocs(collection(db, 'items_for_sale'));
-  return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ItemForSale));
+  const items = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ItemForSale));
+  console.log('Fetched items:', items);
+  for (const item of items) {
+    if (item.imageUrl) {
+      item.downloadUrl = await getImageUrl(item.imageUrl);
+      console.log(`Image URL for ${item.name}:`, item.imageUrl);
+      console.log(`Download URL for ${item.name}:`, item.downloadUrl);
+    }
+  }
+  return items;
+  
 };
 
 export const getItemsByCategory = async (category: string): Promise<ItemForSale[]> => {
@@ -46,4 +60,30 @@ export const addTag = async (tag: Omit<Tag, 'id'>): Promise<string> => {
 export const getCategories = async (): Promise<Category[]> => {
   const querySnapshot = await getDocs(collection(db, 'categories'));
   return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Category));
+};
+
+
+export const getImageUrl = async (imageName: string = "20260215_204908.jpg"): Promise<string> => {
+  const storage = getStorage();
+  const fileRef = ref(storage, imageName);
+  try {
+    const url = await getDownloadURL(fileRef);
+    return url;
+  } catch (error) {
+    console.error('Error getting image URL:', error);
+    return '';
+  }
+};
+
+export const uploadImage = async (file: File): Promise<string> => {
+  const storage = getStorage();
+  const fileRef = ref(storage, `images/${file.name}`);
+  try {
+    await uploadBytes(fileRef, file);
+    const url = await getDownloadURL(fileRef);
+    return url;
+  } catch (error) {
+    console.error('Error uploading image:', error);
+    return '';
+  }
 };
