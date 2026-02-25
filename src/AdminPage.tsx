@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { signInWithPopup, signOut, onAuthStateChanged } from 'firebase/auth';
 import { auth, googleProvider } from './firebase';
-import { getItems, addItem, updateItem, deleteItem, getTags, addTag } from './services';
+import { getItems, addItem, updateItem, deleteItem, getTags, addTag, uploadImage } from './services';
 import type { ItemForSale, Tag, User } from './types';
 import './AdminPage.css';
 
@@ -14,7 +14,6 @@ export default function AdminPage() {
   const [newTag, setNewTag] = useState('');
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
-  const navigate = useNavigate();
   const [formData, setFormData] = useState<Partial<ItemForSale>>({
     name: '',
     price: 0,
@@ -38,36 +37,6 @@ export default function AdminPage() {
     }
   };
 
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
-      if (firebaseUser) {
-        const mappedUser: User = {
-          id: firebaseUser.uid,
-          name: firebaseUser.displayName || 'Unknown',
-          email: firebaseUser.email || '',
-        };
-        setUser(mappedUser);
-        const allowedEmails = import.meta.env.VITE_ADMIN_EMAILS?.split(',') || [];
-        if (allowedEmails.includes(mappedUser.email)) {
-          loadData();
-        } else {
-          signOut(auth);
-          alert('You are not authorized to access the admin panel.');
-          navigate('/');
-        }
-      } else {
-        setUser(null);
-      }
-      setLoading(false);
-    });
-
-    return () => {
-      unsubscribe();
-      if (auth.currentUser) {
-        signOut(auth);
-      }
-    };
-  }, []);
 
   const handleSignIn = async () => {
     try {
@@ -132,6 +101,21 @@ export default function AdminPage() {
     }
   };
 
+  const handleImageUpload = async (fileName: string) => {
+    if (!fileName || fileName.trim() === '') {
+      const errorMessage = 'No file selected for upload';
+      console.warn(errorMessage);
+      alert(errorMessage);
+      return;
+    } 
+    try {
+      const url = await uploadImage(new File([fileName], fileName));
+      setFormData({ ...formData, imageUrl: url });
+    } catch (error) {
+      console.error('Error uploading image:', error);
+    }
+  };
+
   const resetForm = () => {
     setFormData({
       name: '',
@@ -153,6 +137,39 @@ export default function AdminPage() {
     setFormData({ ...formData, tags_list: newTags });
   };
 
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+      if (firebaseUser) {
+        const mappedUser: User = {
+          id: firebaseUser.uid,
+          name: firebaseUser.displayName || 'Unknown',
+          email: firebaseUser.email || '',
+        };
+        setUser(mappedUser);
+        const allowedUuid = import.meta.env.VITE_ADMIN_UUID || "";
+        if (allowedUuid === mappedUser.id) {
+          loadData();
+        } else {
+          signOut(auth);
+          alert('You are not authorized to access the admin panel.');
+          navigate('/');
+        }
+      } else {
+        setUser(null);
+      }
+      setLoading(false);
+    });
+
+    return () => {
+      unsubscribe();
+      if (auth.currentUser) {
+        signOut(auth);
+      }
+    };
+  }, []);
+
+  const navigate = useNavigate();
+  
   if (loading) {
     return (
       <div className="admin-page">
@@ -239,11 +256,12 @@ export default function AdminPage() {
             </div>
 
             <div className="form-group">
-              <label>Image URL</label>
+              <label>Upload an Image</label>
               <input
-                type="url"
+                type="file"
                 value={formData.imageUrl}
-                onChange={e => setFormData({ ...formData, imageUrl: e.target.value })}
+                onChange={e  => {handleImageUpload(e.target.files ? e.target.files[0].name : '') }}
+                accept="image/*"
               />
             </div>
 
